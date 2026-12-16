@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Netflix Content Visualization</title><style>
+:root{color-scheme:dark;--bg:#111218;--card:#1a1c25;--line:#2e303d;--ink:#f4f5fb;--muted:#b4b8c9;--red:#ff5968;--blue:#8faeff}*{box-sizing:border-box} body{background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;margin:0}main{width:min(1180px,calc(100% - 32px));margin:0 auto 36px}header{padding:43px 0 23px;border-bottom:1px solid var(--line)} h1{font-size:clamp(29px,5vw,52px);line-height:1.13;margin:8px 0}h2{font-size:19px;margin:0 0 8px}p{margin:5px 0}.kicker{font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.16em;color:var(--red)} .sub, small{color:var(--muted)}.filters,.tiles,.charts{display:grid;gap:12px;margin:16px 0}.filters{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));align-items:end}.tiles{grid-template-columns:repeat(auto-fit,minmax(143px,1fr))}.charts{grid-template-columns:repeat(auto-fit,minmax(min(100%,315px),1fr))}.card,.filters{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}.tiles strong{display:block;font-size:27px;margin-top:4px;font-variant-numeric:tabular-nums} label{font-size:13px;font-weight:650}select,input,button{display:block;width:100%;font:inherit;border:1px solid #4c4f61;border-radius:8px;padding:9px 10px;background:#13141c;color:var(--ink);margin-top:4px}button{cursor:pointer;width:auto;font-weight:700}button:hover{background:#262a3d}button:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.bar{display:grid;grid-template-columns:minmax(90px,1.4fr) minmax(55px,1fr) 47px;align-items:center;gap:8px;margin:9px 0}.bar span:first-child{overflow-wrap:anywhere}.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}.track{height:10px;background:#343648;border-radius:8px;overflow:hidden}.fill{height:100%;background:var(--red);border-radius:8px}.charts article:nth-child(2) .fill,.charts article:nth-child(3) .fill{background:var(--blue)}.wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;min-width:420px}th,td{padding:8px 10px;border-bottom:1px solid var(--line)}.pager{display:flex;gap:12px;align-items:center;margin-top:12px}.pager button{margin:0} footer{margin-top:16px;color:var(--muted)}a{color:var(--blue)} [hidden]{display:none!important}</style></head>
+<body><main><header><p class="kicker">CodTech internship · Task 3</p><h1>Netflix Content Visualization</h1>
+<p class="sub">Explore a historical catalog snapshot by content type, release year, and country. This is not Netflix’s current catalog.</p></header>
+<section class="filters" aria-label="Dashboard filters"><label>Title search<input id="search" type="search" placeholder="e.g. Stranger Things"></label>
+<label>Content type<select id="type"><option value="">All types</option><option>Movie</option><option>TV Show</option></select></label>
+<label>Country<select id="country"><option value="">All countries</option></select></label>
+<label>Release year<select id="year"><option value="">All years</option></select></label><button id="reset" type="button">Reset filters</button></section>
+<section class="tiles" aria-label="Key metrics" aria-live="polite">
+<div class="card">Matching titles<strong id="total">0</strong></div><div class="card">Movies<strong id="movies">0</strong></div>
+<div class="card">TV shows<strong id="tv">0</strong></div><div class="card">Tagged countries<strong id="countryCount">0</strong></div></section>
+<section class="charts" aria-label="Catalog charts">
+<article class="card"><h2>Top country tags</h2><small>Titles can count toward more than one country.</small><div id="countries"></div></article>
+<article class="card"><h2>Top category tags</h2><small>Titles can count toward more than one category.</small><div id="genres"></div></article>
+<article class="card"><h2>Catalog additions by year</h2><small>Based on date added, not release year. Missing dates are excluded.</small><div id="years"></div><p id="missingYears" class="sub"></p></article></section>
+<section class="card"><h2>Matching titles</h2><div class="wrap"><table><thead><tr><th>Title</th><th>Type</th><th>Release year</th><th>Rating</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="pager"><button id="prev" type="button">Previous</button><span id="pageLabel" aria-live="polite"></span><button id="next" type="button">Next</button></div></section>
+<footer>Historical snapshot via <a href="https://github.com/rfordatascience/tidytuesday/tree/main/data/2021/2021-04-20">TidyTuesday</a>, credited to <a href="https://www.kaggle.com/datasets/shivamb/netflix-shows">Shivam Bansal</a>. Catalog counts are not views or popularity. Independently built student dashboard; not affiliated with Netflix.</footer></main>
+<script id="dataset" type="application/json">{{DATA}}</script><script>
+"use strict";
+const E = id => document.getElementById(id);
+const data = JSON.parse(E("dataset").textContent);
+const fmt = n => n.toLocaleString("en-IN");
+const filters = ["search", "type", "country", "year"];
+const pageSize=10;
+let page=0, current=[];
+function options(id, values){
+  for(const value of values){ const option=document.createElement("option"); option.value=String(value); option.textContent=String(value); E(id).append(option); }
+}
+options("country",Array.from(new Set(data.flatMap(x=>x[4]))).sort((a,b)=>a.localeCompare(b)));
+options("year",Array.from(new Set(data.map(x=>x[2]))).sort((a,b)=>b-a));
+function counts(values){ const m=new Map(); for(const x of values) if(x!==null) m.set(x,(m.get(x)||0)+1); return [...m]; }
+function rankTags(values){return counts(values).sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(String(b[0]))).slice(0,7);}
+function chart(id, items){
+  const host=E(id); host.replaceChildren();
+  if(!items.length){host.textContent="No data for these filters."; return;}
+  const max=Math.max(...items.map(x=>x[1]));
+  for(const [name, value] of items){
+    const row=document.createElement("div"); row.className="bar";
+    const label=document.createElement("span"); label.textContent=name;
+    const track=document.createElement("div");track.className="track";track.setAttribute("aria-hidden","true");
+    const bar=document.createElement("div");bar.className="fill";bar.style.width=(100*value/max)+"%";
+    const number=document.createElement("span");number.textContent=fmt(value);
+    track.append(bar);row.append(label,track,number);host.append(row);
+  }
+}
+function renderTable(){
+  const host=E("rows");host.replaceChildren();
+  if(!current.length){
+    const row=host.insertRow(), cell=row.insertCell();cell.colSpan=4;cell.textContent="No titles match. Try changing the filters.";
+  }
+  for(const item of current.slice(page*pageSize,(page+1)*pageSize)){
+    const row=host.insertRow();for(const value of [item[0], item[1], item[2], item[6]||"Not listed"]) row.insertCell().textContent=value;
+  }
+  E("prev").disabled=page===0;E("next").disabled=(page+1)*pageSize>=current.length;
+  E("pageLabel").textContent=current.length ? `Page ${page+1} of ${Math.ceil(current.length/pageSize)}` : "0 matches";
+}
+function render(){
+  const [search,type,country,year]=filters.map(id=>E(id).value);
+  const q=search.trim().toLocaleLowerCase("en");
+  current=data.filter(x=>(!q||x[0].toLocaleLowerCase("en").includes(q))&&(!type||x[1]===type)&&(!country||x[4].includes(country))&&(!year||x[2]===Number(year)));
+  page=0;
+  const countries=current.flatMap(x=>x[4]);
+  E("total").textContent=fmt(current.length);
+  E("movies").textContent=fmt(current.filter(x=>x[1]==="Movie").length);
+  E("tv").textContent=fmt(current.filter(x=>x[1]==="TV Show").length);
+  E("countryCount").textContent=fmt(new Set(countries).size);
+  chart("countries", rankTags(countries));
+  chart("genres", rankTags(current.flatMap(x=>x[5])));
+  chart("years",counts(current.map(x=>x[3])).sort((a,b)=>a[0]-b[0]));
+  const missing=current.filter(x=>x[3]===null).length;
+  E("missingYears").textContent=missing ? `${fmt(missing)} matching titles have no date added.` : "";
+  renderTable();
+}
+for(const id of filters) E(id).addEventListener(id==="search"?"input":"change",render);
+E("reset").addEventListener("click",()=>{for(const id of filters)E(id).value="";render();E("search").focus();});
+E("prev").addEventListener("click",()=>{if(page>0){page--;renderTable();}});
+E("next").addEventListener("click",()=>{if((page+1)*pageSize<current.length){page++;renderTable();}});
+render();
+</script></body></html>
