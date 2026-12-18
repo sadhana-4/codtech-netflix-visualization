@@ -1,7 +1,8 @@
 # Task 3: Netflix Content Visualization
 
 Reference copy of the original CodTech project prepared with AI assistance. Third-party sources and their terms remain credited below.
-
+-**Name:**SADHANA BM
+-**Intern ID:** CIS817
 - **Internship duration:** `4 weeks`
 - **Project name:** Netflix Content Visualization
 
